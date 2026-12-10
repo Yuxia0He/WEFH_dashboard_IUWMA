@@ -367,6 +367,12 @@ def overview(data: dict, content: dict) -> None:
     st.markdown(content["intro"])
     st.warning("Preliminary demonstration version for internal circulation. The dashboard and model outputs are still under development and are not yet final.")
     st.markdown("### Explore the model outputs")
+    st.markdown(
+        "**Interpretation note.** Results are indicative model outputs, not predictions. "
+        "Trends and relative differences are generally more informative than absolute values, "
+        "and all outputs carry uncertainty. Local checking and follow-up are essential; use this "
+        "dashboard as one input to decision-making discussions."
+    )
     cards = [
         ("WEFH system baseline", "Reference trajectories for the water, energy, food and health sectors under the SSP1 sustainability and SSP5 fossil-fuelled development pathways (SSP1–2.6 and SSP5–8.5), simulated with the basin-scale system dynamics model for 2020–2050."),
         ("Policy comparison", "WEFH policy scenarios simulated under both SSP–RCP pathways and compared with the corresponding business-as-usual reference scenario."),
