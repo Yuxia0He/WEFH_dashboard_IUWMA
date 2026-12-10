@@ -95,11 +95,6 @@ def load_policy_ensemble(data_modified_ns: int) -> dict:
 
 
 @st.cache_data(show_spinner=False)
-def load_v10_3_policy_strength(data_modified_ns: int) -> dict:
-    return json.loads((HERE / "ssp_v10_3_policy_strength.json").read_text(encoding="utf-8"))
-
-
-@st.cache_data(show_spinner=False)
 def load_results(data_modified_ns: int) -> pd.DataFrame:
     rows = load_data(data_modified_ns)["results"]
     df = pd.DataFrame(rows, columns=["month", "location", "indicator", "case", "value"])
@@ -379,7 +374,7 @@ def overview(data: dict, content: dict) -> None:
     )
     cards = [
         ("WEFH system baseline", "Reference trajectories for the water, energy, food and health sectors under the SSP1 sustainability and SSP5 fossil-fuelled development pathways (SSP1–2.6 and SSP5–8.5), simulated with the basin-scale system dynamics model for 2020–2050."),
-        ("Policy comparison", "Updated v10.3 SSP1–2.6 energy-transition results compared with a no-policy reference; earlier two-SSP policy comparisons remain available."),
+        ("Policy comparison", "Compare three WEFH policy pathways with a no-policy reference under SSP1-2.6 and SSP5-8.5, and explore how key indicators change over time."),
         ("Crocodile catchment case study", "Meso-scale WEF nexus assessment using the extended WRSM2000-WEF model, linking catchment hydrology with water, agricultural production, energy and health indicators across management cases."),
     ]
     st.markdown('<div class="overview-grid">' + ''.join(
@@ -531,8 +526,8 @@ def ssp_policy_trajectory(item: dict, scenario: str, policy: str, policy_label: 
 
 def ssp_policy_page(ensemble: dict, content: dict) -> None:
     st.title("Policy pathways under SSP1-2.6 and SSP5-8.5")
-    st.caption("WEFH SDM v9.11 with IMAGE crop areas · 2020–2049")
-    st.info("The three earlier policy packages are run under both SSP pathways. Ribbons show the 10th–90th percentile across 24 repeated runs for each pathway and policy. Policy flags turn on in January 2020; individual equations retain their programmed 2023, 2025 or 2030 ramps.")
+    st.caption("2020–2049 · Results snapshot updated 25 November 2026")
+    st.info("Explore three policy pathways under both socio-climatic pathways. Shaded bands show the range from the 10th to 90th percentile across repeat runs. Each pathway is compared separately with its no-policy reference.")
     labels = content["scenario_labels"]
     descriptions = content.get("scenario_descriptions", {})
     policies = ["centralised_development", "local_resilience", "resource_efficiency"]
@@ -583,181 +578,6 @@ def ssp_policy_page(ensemble: dict, content: dict) -> None:
             st.plotly_chart(ssp_policy_trajectory(ensemble["indicators"][indicator], scenario,
                             selected, labels[selected]), width="stretch", config={"displaylogo": False})
     st.caption("The policy effect is a model response to the defined package, not an estimate of implementation cost or feasibility. Health outputs remain provisional model indicators.")
-
-
-def v10_3_comparison_chart(item: dict, relative: bool = False) -> go.Figure:
-    all_years = item["years"]
-    keep = [i for i, year in enumerate(all_years) if year >= 2020]
-    years = [all_years[i] for i in keep]
-    color = COLORS.get(item["domain"], GRAY)
-    fig = chart_base("% change from reference median" if relative else item["unit"], 310)
-    fig.update_xaxes(range=[2020, 2049], tickmode="array", tickvals=YEARS)
-    fig.add_vline(x=2020, line_width=1, line_dash="dot", line_color="#7e8d90")
-    if relative:
-        ref = item["reference"]["median"]
-        policy = item["policy"]["median"]
-        change = [
-            0.0 if abs(ref[i]) < 1e-12 and abs(policy[i]) < 1e-12
-            else (100 * (policy[i] - ref[i]) / ref[i] if abs(ref[i]) >= 1e-12 else None)
-            for i in keep
-        ]
-        fig.add_hline(y=0, line_width=1.5, line_color="#46585c")
-        fig.add_trace(go.Scatter(x=years, y=change, mode="lines",
-                                 line=dict(color=color, width=2.8), name="EP1 vs no-policy median"))
-        fig.update_yaxes(title_text="% change from reference median", rangemode="normal", zeroline=False)
-    else:
-        for scenario, fill, line, label in (
-            ("reference", "rgba(82,106,112,.14)", "#526a70", "No policy · reference"),
-            ("policy", f"rgba({int(color[1:3],16)},{int(color[3:5],16)},{int(color[5:7],16)},.16)", color, "EP1 · full strength"),
-        ):
-            band = item[scenario]
-            fig.add_trace(go.Scatter(x=years, y=[band["p10"][i] for i in keep], mode="lines",
-                                     line=dict(width=0), hoverinfo="skip", showlegend=False))
-            fig.add_trace(go.Scatter(x=years, y=[band["p90"][i] for i in keep], mode="lines",
-                                     line=dict(width=0), fill="tonexty", fillcolor=fill,
-                                     hoverinfo="skip", showlegend=False))
-            fig.add_trace(go.Scatter(x=years, y=[band["median"][i] for i in keep], mode="lines",
-                                     line=dict(color=line, width=2.7), name=label))
-        maxima = [item[k][stat][i] for k in ("reference", "policy")
-                  for stat in ("p10", "p90") for i in keep if item[k][stat][i] is not None]
-        if item["kind"] == "fraction":
-            upper = min(100, max(maxima, default=10) * 1.12)
-            fig.update_yaxes(range=[0, max(upper, 1)], ticksuffix="%", tickformat=".0f")
-        else:
-            fig.update_yaxes(rangemode="tozero")
-        fig.update_yaxes(title_text=item["unit"])
-    fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.16, x=0))
-    return fig
-
-
-def v10_3_single_chart(item: dict, label: str | None = None) -> go.Figure:
-    keep = [i for i, year in enumerate(item["years"]) if year >= 2020]
-    years = [item["years"][i] for i in keep]
-    color = COLORS.get(item["domain"], GRAY)
-    fig = chart_base(item["unit"], 300)
-    fig.update_xaxes(range=[2020, 2049], tickmode="array", tickvals=YEARS)
-    fig.add_vline(x=2020, line_width=1, line_dash="dot", line_color="#7e8d90")
-    band = item["policy"]
-    fill = f"rgba({int(color[1:3],16)},{int(color[3:5],16)},{int(color[5:7],16)},.15)"
-    fig.add_trace(go.Scatter(x=years, y=[band["p10"][i] for i in keep], mode="lines",
-                             line=dict(width=0), hoverinfo="skip", showlegend=False))
-    fig.add_trace(go.Scatter(x=years, y=[band["p90"][i] for i in keep], mode="lines",
-                             line=dict(width=0), fill="tonexty", fillcolor=fill,
-                             hoverinfo="skip", showlegend=False))
-    fig.add_trace(go.Scatter(x=years, y=[band["median"][i] for i in keep], mode="lines",
-                             line=dict(color=color, width=2.7), name=label or item["label"]))
-    if item["kind"] == "fraction":
-        ymax = min(100, max([band["p90"][i] for i in keep], default=10) * 1.12)
-        fig.update_yaxes(range=[0, max(ymax, 1)], ticksuffix="%", tickformat=".0f")
-    else:
-        fig.update_yaxes(rangemode="tozero")
-    fig.update_yaxes(title_text=item["unit"])
-    return fig
-
-
-def v10_3_policy_page(data: dict) -> None:
-    meta = data["meta"]
-    st.title("Energy transition policy strength · SSP1-2.6")
-    st.caption("WEFH SDM v10.3 · EP1 at full strength · 2020–2049")
-    st.info(meta["interpretation_note"])
-    st.markdown(meta["reference_note"])
-    cols = st.columns(3)
-    cols[0].metric("EP1 implementation strength", "1.0")
-    cols[1].metric("Other policy switches", "Off")
-    cols[2].metric("Policy starts", "2020")
-    st.caption("EP1 represents the energy transition pathway. This database contains the full-strength run; intermediate EP1 strengths are not yet available for comparison.")
-
-    st.markdown("### Energy transition represented in the v10.3 run")
-    st.caption("Annual generation summaries show the modeled coal phase-down and renewable generation trajectory. Shaded ribbons show the range from the 10th to 90th percentile across repeat runs.")
-    generation = go.Figure()
-    years = data["additional_outputs"]["coal_energy"]["years"]
-    keep = [i for i, year in enumerate(years) if year >= 2020]
-    plot_years = [years[i] for i in keep]
-    for key, color, label in (("coal_energy", "#65777d", "Coal energy"),
-                              ("renewable_energy_generation", "#b67a1d", "Renewable generation")):
-        item = data["additional_outputs"][key]
-        band = item["policy"]
-        fill = f"rgba({int(color[1:3],16)},{int(color[3:5],16)},{int(color[5:7],16)},.14)"
-        generation.add_trace(go.Scatter(x=plot_years, y=[band["p10"][i] for i in keep], mode="lines",
-                                        line=dict(width=0), hoverinfo="skip", showlegend=False))
-        generation.add_trace(go.Scatter(x=plot_years, y=[band["p90"][i] for i in keep], mode="lines",
-                                        line=dict(width=0), fill="tonexty", fillcolor=fill,
-                                        hoverinfo="skip", showlegend=False))
-        generation.add_trace(go.Scatter(x=plot_years, y=[band["median"][i] for i in keep], mode="lines",
-                                        line=dict(color=color, width=2.7), name=label))
-    generation.update_layout(template="plotly_white", height=330, margin=dict(l=50,r=15,t=12,b=42),
-                             font=dict(family="Arial, sans-serif", color="#37535a", size=11),
-                             hovermode="x unified", showlegend=True,
-                             legend=dict(orientation="h", y=1.12, x=0))
-    generation.update_xaxes(title_text="Year", range=[2020,2049], tickmode="array", tickvals=YEARS,
-                            showgrid=False, linecolor="#a9babd")
-    generation.update_yaxes(title_text="GWh/year", gridcolor="#e7eeee", tickformat="~s", rangemode="tozero")
-    generation.add_vline(x=2020, line_width=1, line_dash="dot", line_color="#7e8d90")
-    cols = st.columns(2, gap="large")
-    with cols[0]:
-        st.plotly_chart(generation, width="stretch", config={"displaylogo": False})
-    with cols[1]:
-        st.plotly_chart(v10_3_single_chart(data["additional_outputs"]["renewables_fraction"], "Renewable share"),
-                        width="stretch", config={"displaylogo": False})
-    e = data["additional_outputs"]
-    i2020, i2049 = years.index(2020), years.index(2049)
-    coal_2020 = e["coal_energy"]["policy"]["median"][i2020]
-    coal_2049 = e["coal_energy"]["policy"]["median"][i2049]
-    renewable_2020 = e["renewable_energy_generation"]["policy"]["median"][i2020]
-    renewable_2049 = e["renewable_energy_generation"]["policy"]["median"][i2049]
-    share_2020 = e["renewables_fraction"]["policy"]["median"][i2020]
-    share_2049 = e["renewables_fraction"]["policy"]["median"][i2049]
-    metrics = st.columns(3)
-    metrics[0].metric("Coal generation · 2020 → 2049", f"{coal_2020/1000:,.1f} → {coal_2049/1000:,.1f} TWh/year",
-                      f"{(coal_2049/coal_2020-1)*100:+.1f}%")
-    metrics[1].metric("Renewable generation · 2020 → 2049", f"{renewable_2020/1000:,.1f} → {renewable_2049/1000:,.1f} TWh/year",
-                      f"{(renewable_2049/renewable_2020-1)*100:+.1f}%")
-    metrics[2].metric("Renewable share · 2020 → 2049", f"{share_2020:.1f}% → {share_2049:.1f}%",
-                      f"{share_2049-share_2020:+.1f} percentage points")
-
-    st.markdown("### Cross-sector comparison with the no-policy reference")
-    st.caption("EP1 directly changes the modeled energy supply mix. Energy shortages do not currently constrain water allocation or crop production; water, food and health comparisons are context indicators, not impacts attributable to EP1.")
-    indicator_keys = list(data["indicators"])
-    indicator_key = st.selectbox("Indicator", indicator_keys,
-                                 format_func=lambda key: data["indicators"][key]["label"])
-    item = data["indicators"][indicator_key]
-    st.caption(f"{item['domain']} · {item['unit']} · annual summaries")
-    cols = st.columns(2, gap="large")
-    with cols[0]:
-        st.markdown("**Absolute output**")
-        st.plotly_chart(v10_3_comparison_chart(item), width="stretch", config={"displaylogo": False})
-    with cols[1]:
-        st.markdown("**Relative difference between ensemble medians**")
-        st.plotly_chart(v10_3_comparison_chart(item, relative=True), width="stretch", config={"displaylogo": False})
-    st.caption("Percentage differences compare the EP1 and no-policy ensemble medians at each year. Ribbons are shown only for absolute outputs because the ensembles were generated separately rather than paired by stochastic seed.")
-
-    years = item["years"]
-    summary_rows = []
-    for key, series in data["indicators"].items():
-        row = {"Domain": series["domain"], "Indicator": series["label"]}
-        for year in (2020, 2030, 2040, 2049):
-            idx = years.index(year)
-            ref = series["reference"]["median"][idx]
-            policy = series["policy"]["median"][idx]
-            change = 0.0 if abs(ref) < 1e-12 and abs(policy) < 1e-12 else (100*(policy-ref)/ref if abs(ref) >= 1e-12 else None)
-            row[str(year)] = percentage_label(change)
-        summary_rows.append(row)
-    st.markdown("### Period comparison")
-    st.dataframe(pd.DataFrame(summary_rows), hide_index=True, width="stretch")
-    st.caption("Cells show the percentage difference between the two ensemble medians for that year.")
-
-    st.markdown("### Additional v10.3 outputs")
-    st.caption("These v10.3 outputs are shown as trajectories; a directly matched annual reference series is not included in this dashboard snapshot.")
-    st.caption("The model’s total allocation deficit is calculated after local supply for domestic, protected and economic demands; irrigation deficit is tracked separately.")
-    extra_keys = ["total_allocation_deficit", "irrigation_water_deficit", "undernutrition_under_5", "schistosomiasis_prevalence"]
-    for start in range(0, len(extra_keys), 2):
-        cols = st.columns(2, gap="large")
-        for col, key in zip(cols, extra_keys[start:start + 2]):
-            with col:
-                extra = data["additional_outputs"][key]
-                st.markdown(f"**{extra['label']}**")
-                st.plotly_chart(v10_3_single_chart(extra), width="stretch", config={"displaylogo": False})
-    st.caption("*Schistosomiasis prevalence is the model proxy for the school-age population at risk.")
 
 
 def aggregate_series(df: pd.DataFrame, case_id: int, aggregation: str, annual: bool) -> pd.Series:
@@ -870,11 +690,9 @@ def main() -> None:
     data_modified_ns = (HERE / "data.json").stat().st_mtime_ns
     ssp_modified_ns = (HERE / "ssp_baseline.json").stat().st_mtime_ns
     ensemble_path = HERE / "ssp_policy_ensemble.json"
-    v10_3_path = HERE / "ssp_v10_3_policy_strength.json"
     data = load_data(data_modified_ns)
     ssp_data = load_ssp_data(ssp_modified_ns)
     ensemble = load_policy_ensemble(ensemble_path.stat().st_mtime_ns) if ensemble_path.exists() else None
-    v10_3_policy = load_v10_3_policy_strength(v10_3_path.stat().st_mtime_ns) if v10_3_path.exists() else None
     with st.sidebar:
         st.image(str(HERE / "assets" / "CONNEXION  logo.jpg"), width="stretch")
         st.markdown("**Modelling dashboard**")
@@ -887,12 +705,7 @@ def main() -> None:
         else:
             reference_page(ssp_data, ensemble, content)
     elif section == "Policy comparison":
-        if v10_3_policy is not None:
-            v10_3_policy_page(v10_3_policy)
-            if ensemble is not None:
-                with st.expander("Earlier v9.11 comparison under both SSP pathways"):
-                    ssp_policy_page(ensemble, content)
-        elif ensemble is None:
+        if ensemble is None:
             st.warning("No policy comparison snapshot is available. Refresh after generating the policy outputs.")
         else:
             ssp_policy_page(ensemble, content)

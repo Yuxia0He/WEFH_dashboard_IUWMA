@@ -3,8 +3,8 @@
   "intro": "Modelling Water-Energy-Food-Health (WEF-Health) nexus in the Inkomati catchment.",
   "reference_title": "WEFH-Health system baseline",
   "reference_caption": "Exploratory SSP1-2.6 and SSP5-8.5 model simulation outputs from IUWMA WEFH SDM, 2020–2049.",
-  "policy_title": "Energy transition policy strength · SSP1-2.6",
-  "policy_caption": "Updated WEFH SDM v10.3 full-strength EP1 energy transition run, compared with an earlier no-policy snapshot. Earlier v9.11 two-SSP comparisons remain available.",
+  "policy_title": "Policy pathways under two SSPs",
+  "policy_caption": "Three WEFH policy pathways compared with a no-policy reference under SSP1-2.6 and SSP5-8.5.",
   "crocodile_title": "Crocodile catchment case",
   "crocodile_caption": "Based on outputs from the extended WRSM-2000 WEF model",
   "scenario_labels": {
